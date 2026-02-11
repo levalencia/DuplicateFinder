@@ -24,10 +24,10 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-from src.pages.dashboard_page import render_dashboard
-from src.pages.audio_page import render_audio_page
-from src.pages.image_page import render_image_page
-from src.pages.report_page import render_report_page
+from src.views.dashboard_page import render_dashboard
+from src.views.audio_page import render_audio_page
+from src.views.image_page import render_image_page
+from src.views.report_page import render_report_page
 from src.delete_manager import DeleteManager
 
 

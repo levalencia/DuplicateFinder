@@ -15,6 +15,7 @@ class FileType(Enum):
 
 class ScanStrategy(Enum):
     NAME_SIZE = "name_size"         # Audio: same filename + same size
+    FINGERPRINT = "fingerprint"     # Audio: chromaprint acoustic fingerprint
     PHASH = "phash"                 # Image: perceptual hash
     CLIP = "clip"                   # Image: CLIP embedding similarity
 
