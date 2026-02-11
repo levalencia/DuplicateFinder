@@ -24,6 +24,20 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+import logging
+import sys
+
+# Configure logging to show in terminal and file
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        logging.FileHandler("scan.log", encoding="utf-8"),
+    ],
+)
+logger = logging.getLogger(__name__)
+
 from src.views.dashboard_page import render_dashboard
 from src.views.audio_page import render_audio_page
 from src.views.image_page import render_image_page

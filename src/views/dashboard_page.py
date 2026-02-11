@@ -105,6 +105,8 @@ def _run_audio_scan(scan_dirs: list[str], use_fingerprint: bool) -> None:
     status_text = st.empty()
 
     def on_progress(msg: str) -> None:
+        import logging
+        logging.info(f"[Audio Scan] {msg}")
         status_text.markdown(f"⏳ {msg}")
 
     with st.spinner("Scanning audio files..."):
@@ -223,6 +225,8 @@ def _run_phash_scan(scan_dirs: list[str], threshold: int, workers: int) -> None:
     status_text = st.empty()
 
     def on_progress(msg: str) -> None:
+        import logging
+        logging.info(f"[pHash Scan] {msg}")
         status_text.markdown(f"⏳ {msg}")
 
     with st.spinner("Scanning images with perceptual hashing..."):
@@ -261,6 +265,8 @@ def _run_clip_scan(
     status_text = st.empty()
 
     def on_progress(msg: str) -> None:
+        import logging
+        logging.info(f"[CLIP Scan] {msg}")
         status_text.markdown(f"⏳ {msg}")
 
     with st.spinner("Scanning images with CLIP AI... This may take a while."):
