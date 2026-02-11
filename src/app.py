@@ -42,6 +42,7 @@ from src.views.dashboard_page import render_dashboard
 from src.views.audio_page import render_audio_page
 from src.views.image_page import render_image_page
 from src.views.report_page import render_report_page
+from src.views.space_page import render_space_page
 from src.delete_manager import DeleteManager
 
 
@@ -173,6 +174,7 @@ def init_session_state() -> None:
         "image_clip_result": None,
         "delete_manager": DeleteManager(),
         "current_page": "🏠 Dashboard",
+        "space_analysis_result": None,
         "scan_in_progress": False,
         "scan_status": "",
         "files_to_delete": set(),
@@ -195,6 +197,7 @@ def render_sidebar() -> str:
             "🏠 Dashboard",
             "🎵 Audio Duplicates",
             "🖼️ Image Duplicates",
+            "💾 Space Analysis",
             "📊 Report",
         ]
 
@@ -259,6 +262,8 @@ def main():
         render_image_page()
     elif page == "📊 Report":
         render_report_page()
+    elif page == "💾 Space Analysis":
+        render_space_page()
 
 
 if __name__ == "__main__":

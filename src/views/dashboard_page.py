@@ -51,13 +51,16 @@ def render_dashboard() -> None:
     # --- Scan Controls ---
     st.markdown("## 🔎 Start a Scan")
 
-    tab_audio, tab_image = st.tabs(["🎵 Audio Scan", "🖼️ Image Scan"])
+    tab_audio, tab_image, tab_space = st.tabs(["🎵 Audio Scan", "🖼️ Image Scan", "💾 Space Usage"])
 
     with tab_audio:
         _render_audio_scan_controls()
 
     with tab_image:
         _render_image_scan_controls()
+
+    with tab_space:
+        _render_space_scan_controls()
 
 
 def _render_audio_scan_controls() -> None:
@@ -294,3 +297,58 @@ def _run_clip_scan(
                 st.text(err)
 
     st.info("👉 Head to **🖼️ Image Duplicates** page to review.")
+
+
+def _render_space_scan_controls() -> None:
+    st.markdown("### Large Items Scan")
+    st.markdown(
+        "Finds the **Top 100 Largest Files** and **Top 20 Largest Folders** (deepest level). "
+        "Useful for manual cleanup of space-hungry items."
+    )
+
+    st.markdown("**Common scan directories:**")
+    all_common = list(set(AUDIO_DIRS + IMAGE_DIRS))
+    for d in all_common:
+        st.markdown(f"- `{d}`")
+
+    custom_dir = st.text_input(
+        "Or enter a custom directory:",
+        key="space_custom_dir",
+        placeholder="/Volumes/T9/",
+    )
+
+    scan_dirs = [custom_dir] if custom_dir.strip() else all_common
+
+    if st.button(
+        "🚀 Start Space Analysis",
+        key="start_space_scan",
+        type="primary",
+        use_container_width=True,
+    ):
+        _run_space_scan(scan_dirs)
+
+
+def _run_space_scan(scan_dirs: list[str]) -> None:
+    from src.scanner.space_analyzer import scan_space_usage
+
+    progress_bar = st.progress(0, text="Starting space analysis...")
+    status_text = st.empty()
+
+    def on_progress(msg: str) -> None:
+        import logging
+        logging.info(f"[Space Analysis] {msg}")
+        status_text.markdown(f"⏳ {msg}")
+
+    with st.spinner("Analyzing disk space usage..."):
+        result = scan_space_usage(scan_dirs, progress_callback=on_progress)
+
+    progress_bar.progress(100, text="Analysis complete!")
+    st.session_state.space_analysis_result = result
+
+    st.success(
+        f"✅ Analyzed space usage. Found **{len(result.top_files)}** large files "
+        f"and **{len(result.top_folders)}** large folders. "
+        f"Took {result.scan_duration_seconds:.1f}s."
+    )
+
+    st.info("👉 Head to **💾 Space Analysis** page to review and delete.")
