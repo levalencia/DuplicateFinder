@@ -185,10 +185,12 @@ def scan_audio_duplicates_fingerprint(
             if len(group_files) < 2:
                 continue
                 
-            group_files.sort(key=lambda f: f.size, reverse=True)
+            import hashlib
+            fp_id = hashlib.sha1(fp.encode()).hexdigest()[:16]
+            
             duplicate_groups.append(
                 DuplicateGroup(
-                    group_id=f"fp_{hash(fp)}",
+                    group_id=f"fp_{fp_id}",
                     files=group_files,
                     strategy=ScanStrategy.FINGERPRINT,
                     similarity_score=1.0,
