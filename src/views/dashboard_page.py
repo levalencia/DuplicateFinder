@@ -91,6 +91,7 @@ def _render_audio_scan_controls() -> None:
     scan_dirs = [custom_dir] if custom_dir.strip() else AUDIO_DIRS
 
     use_fingerprint = "Robust" in scan_type
+    force_rescan = st.checkbox("🔄 Force Rescan (Clear cache for these folders)", key="audio_force_rescan")
 
     if st.button(
         "🚀 Start Audio Scan",
@@ -98,11 +99,16 @@ def _render_audio_scan_controls() -> None:
         type="primary",
         use_container_width=True,
     ):
-        _run_audio_scan(scan_dirs, use_fingerprint)
+        _run_audio_scan(scan_dirs, use_fingerprint, force_rescan)
 
 
-def _run_audio_scan(scan_dirs: list[str], use_fingerprint: bool) -> None:
+def _run_audio_scan(scan_dirs: list[str], use_fingerprint: bool, force_rescan: bool = False) -> None:
     from src.scanner.audio_scanner import scan_audio_duplicates, scan_audio_duplicates_fingerprint
+    from src.database import DatabaseManager
+
+    if force_rescan:
+        db = DatabaseManager()
+        db.clear_cache_for_paths(scan_dirs)
 
     progress_bar = st.progress(0, text="Starting audio scan...")
     status_text = st.empty()
@@ -160,6 +166,9 @@ def _render_image_scan_controls() -> None:
     )
 
     scan_dirs = [custom_dir] if custom_dir.strip() else IMAGE_DIRS
+    
+    # Common settings
+    force_rescan = st.checkbox("🔄 Force Rescan (Clear cache for these folders)", key="image_force_rescan")
 
     if "pHash" in scan_method:
         threshold = st.slider(
@@ -185,7 +194,7 @@ def _render_image_scan_controls() -> None:
             type="primary",
             use_container_width=True,
         ):
-            _run_phash_scan(scan_dirs, threshold, workers)
+            _run_phash_scan(scan_dirs, threshold, workers, force_rescan)
     else:
         sim_threshold = st.slider(
             "Similarity threshold (higher = stricter)",
@@ -218,11 +227,16 @@ def _render_image_scan_controls() -> None:
             type="primary",
             use_container_width=True,
         ):
-            _run_clip_scan(scan_dirs, sim_threshold, batch_size)
+            _run_clip_scan(scan_dirs, sim_threshold, batch_size, force_rescan)
 
 
-def _run_phash_scan(scan_dirs: list[str], threshold: int, workers: int) -> None:
+def _run_phash_scan(scan_dirs: list[str], threshold: int, workers: int, force_rescan: bool = False) -> None:
     from src.scanner.image_scanner import scan_image_duplicates_phash
+    from src.database import DatabaseManager
+
+    if force_rescan:
+        db = DatabaseManager()
+        db.clear_cache_for_paths(scan_dirs)
 
     progress_bar = st.progress(0, text="Starting pHash image scan...")
     status_text = st.empty()
@@ -260,9 +274,14 @@ def _run_phash_scan(scan_dirs: list[str], threshold: int, workers: int) -> None:
 
 
 def _run_clip_scan(
-    scan_dirs: list[str], threshold: float, batch_size: int
+    scan_dirs: list[str], threshold: float, batch_size: int, force_rescan: bool = False
 ) -> None:
     from src.scanner.image_scanner import scan_image_similarity_clip
+    from src.database import DatabaseManager
+
+    if force_rescan:
+        db = DatabaseManager()
+        db.clear_cache_for_paths(scan_dirs)
 
     progress_bar = st.progress(0, text="Starting CLIP scan...")
     status_text = st.empty()

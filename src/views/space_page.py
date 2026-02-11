@@ -44,6 +44,18 @@ def _render_large_files(files: list[FileInfo]) -> None:
     
     selected = st.session_state.get("files_to_delete", set())
 
+    col_a, col_b = st.columns(2)
+    with col_a:
+        if st.button("✅ Select All", use_container_width=True):
+            st.session_state.files_to_delete = {f.path for f in files}
+            st.rerun()
+    with col_b:
+        if st.button("❌ Unselect All", use_container_width=True):
+            st.session_state.files_to_delete = set()
+            st.rerun()
+
+    st.markdown("---")
+
     for i, fi in enumerate(files):
         col1, col2, col3, col4 = st.columns([3, 1, 1, 1])
 

@@ -119,15 +119,17 @@ def scan_space_usage(
     # Sort top_pool by size descending
     top_pool.sort(key=lambda x: x.total_size, reverse=True)
     
-    # Filter out parents if child is in the pool
+    # Filter out containers: If a subfolder accounts for > 80% of parent's size,
+    # the parent is likely just a container and we prefer the more specific child.
     to_skip = set()
     for i, p1 in enumerate(top_pool):
         for j, p2 in enumerate(top_pool):
             if i == j: continue
-            # If p2 (another large folder) is a child of p1, mark p1 for skipping (parent)
             if p2.path.startswith(p1.path + os.sep):
-                to_skip.add(p1.path)
-                break
+                # If child p2 is > 80% of parent p1, skip p1 (container)
+                if p2.total_size > (p1.total_size * 0.8):
+                    to_skip.add(p1.path)
+                    break
     
     filtered = [f for f in top_pool if f.path not in to_skip]
     final_folders = filtered[:top_folders_count]

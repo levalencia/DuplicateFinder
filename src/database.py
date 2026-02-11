@@ -138,6 +138,18 @@ class DatabaseManager:
             )
             conn.commit()
 
+    def clear_cache_for_paths(self, root_dirs: list[str]):
+        """
+        Delete all cached entries for files within the specified root directories.
+        Used for 'Force Rescan'.
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            for root in root_dirs:
+                # Use LIKE with escape if needed, but here simple path prefix works
+                # Or use glob-like pattern. SQLite || is concatenate.
+                conn.execute("DELETE FROM file_cache WHERE path LIKE ?", (root + "%",))
+            conn.commit()
+
     def get_known_phash_map(self, paths: list[str]) -> dict[str, str]:
         """Bulk retrieve pHashes for a list of paths if mtime matches."""
         # This is an optimization for batch processing
@@ -146,4 +158,3 @@ class DatabaseManager:
         # OR we assume caller asks one by one.
         # Let's simple: currently optimized for single file lookups or caller loops.
         pass
-
