@@ -20,7 +20,10 @@ class ScanStrategy(Enum):
     CLIP = "clip"                   # Image: CLIP embedding similarity
 
 
-AUDIO_EXTENSIONS = frozenset({".mp3", ".wav", ".flac", ".ogg"})
+AUDIO_EXTENSIONS = frozenset({
+    ".mp3", ".wav", ".flac", ".ogg",
+    ".m4a", ".aac", ".m4b", ".alac", ".aiff", ".wma", ".m4p",
+})
 IMAGE_EXTENSIONS = frozenset({
     ".jpg", ".jpeg", ".png", ".heic", ".heif",
     ".webp", ".gif", ".bmp", ".tiff", ".tif",

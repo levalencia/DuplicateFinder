@@ -36,8 +36,22 @@ def walk_files(
     extensions = AUDIO_EXTENSIONS if file_type == FileType.AUDIO else IMAGE_EXTENSIONS
     count = 0
 
+    if count == 0:
+        print(f"DEBUG: Active extensions: {extensions}")
+
     for root in root_dirs:
         root_str = str(root)
+        print(f"DEBUG: Scanning root: {root_str}")
+        if not os.path.exists(root_str):
+            print(f"DEBUG: Root does not exist: {root_str}")
+        
+        # Test scandir directly
+        try:
+            with os.scandir(root_str) as it:
+                print(f"DEBUG: Root entries count: {len(list(it))}")
+        except Exception as e:
+            print(f"DEBUG: Root scandir failed: {e}")
+
         yield from _scan_dir_recursive(root_str, extensions, file_type, count, progress_callback)
 
 
@@ -52,27 +66,33 @@ def _scan_dir_recursive(
     try:
         with os.scandir(dir_path) as it:
             entries = list(it)
-    except PermissionError:
+    except PermissionError as e:
+        print(f"DEBUG: Permission denied for {dir_path}: {e}")
         return
-    except OSError:
+    except OSError as e:
+        print(f"DEBUG: OSError for {dir_path}: {e}")
         return
 
     dirs_to_recurse: list[str] = []
+    # print(f"DEBUG: Scanning dir entries: {len(entries)} in {dir_path}")
 
     for entry in entries:
         try:
             name = entry.name
-
+            
             # Skip hidden files/dirs and system dirs
             if name.startswith(".") or name.startswith("._") or name in SKIP_DIRS:
                 continue
 
             if entry.is_dir(follow_symlinks=False):
                 if name not in SKIP_DIRS:
+                    # print(f"DEBUG: Will recurse into: {name}")
                     dirs_to_recurse.append(entry.path)
             elif entry.is_file(follow_symlinks=False):
                 ext = os.path.splitext(name)[1].lower()
+                # print(f"DEBUG: Check file {name} ext {ext}")
                 if ext in extensions:
+                    # print(f"DEBUG: Match! {name}")
                     try:
                         stat = entry.stat(follow_symlinks=False)
                         yield FileInfo(
