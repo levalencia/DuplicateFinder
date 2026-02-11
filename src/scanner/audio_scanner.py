@@ -129,26 +129,49 @@ def scan_audio_duplicates_fingerprint(
     if progress_callback:
         progress_callback(f"Found {len(files):,} files. Computing fingerprints...")
 
+    from src.database import DatabaseManager
+    db = DatabaseManager()
+
     path_to_file = {f.path: f for f in files}
     fingerprint_map = defaultdict(list)
     errors = []
     completed = 0
+    
+    files_to_process = []
+    
+    # Check cache first
+    for f in files:
+        cached = db.get_cached_audio_fingerprint(f.path, f.mtime)
+        if cached:
+            fp, duration = cached
+            key = (round(duration), fp)
+            fingerprint_map[key].append(f.path)
+            completed += 1
+        else:
+            files_to_process.append(f)
+            
+    if progress_callback:
+        progress_callback(f"Found {len(files):,} files. {len(files) - len(files_to_process):,} cached. Processing {len(files_to_process):,}...")
 
     with ProcessPoolExecutor(max_workers=max_workers) as executor:
-        futures = {executor.submit(_compute_fingerprint, f.path): f for f in files}
+        futures = {executor.submit(_compute_fingerprint, f.path): f for f in files_to_process}
         
         for future in as_completed(futures):
             path, fp, duration, err = future.result()
             completed += 1
+            f_info = path_to_file[path]
             
             if err:
                 errors.append(f"{path}: {err}")
             elif fp:
-                # Group by (duration_rounded, fingerprint)
-                # Round duration to nearest second to key slightly robust
-                # Exact fingerprint match means IDENTICAL audio content
+                # Cache result
+                db.cache_audio_fingerprint(path, f_info.mtime, f_info.size, fp, duration)
+                
                 key = (round(duration), fp)
                 fingerprint_map[key].append(path)
+
+            if progress_callback and completed % 50 == 0:
+                progress_callback(f"Processed {completed:,} / {len(files):,} files...")
 
             if progress_callback and completed % 100 == 0:
                 progress_callback(f"Fingerprinted {completed:,} / {len(files):,} files...")

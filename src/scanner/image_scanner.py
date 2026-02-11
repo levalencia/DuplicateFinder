@@ -87,22 +87,43 @@ def scan_image_duplicates_phash(
         progress_callback(f"Found {len(files):,} images. Computing perceptual hashes...")
 
     # Phase 2: Compute hashes in parallel
+    from src.database import DatabaseManager
+    db = DatabaseManager()
+
     path_to_file: dict[str, FileInfo] = {f.path: f for f in files}
     path_to_hash: dict[str, str] = {}
     errors: list[str] = []
     completed = 0
+    
+    files_to_process = []
+    
+    # Check cache
+    for f in files:
+        cached_phash = db.get_cached_image_phash(f.path, f.mtime)
+        if cached_phash:
+            path_to_hash[f.path] = cached_phash
+            completed += 1
+        else:
+            files_to_process.append(f)
+
+    if progress_callback:
+        progress_callback(f"Found {len(files):,} images. {len(files) - len(files_to_process):,} cached. Hashing {len(files_to_process):,}...")
 
     with ProcessPoolExecutor(max_workers=max_workers) as executor:
         futures = {
             executor.submit(_compute_phash, fi.path): fi.path
-            for fi in files
+            for fi in files_to_process
         }
         for future in as_completed(futures):
             file_path, hash_str, error = future.result()
             completed += 1
+            f_info = path_to_file[file_path]
+            
             if error:
                 errors.append(f"{file_path}: {error}")
             elif hash_str:
+                # Cache
+                db.cache_image_phash(file_path, f_info.mtime, f_info.size, hash_str)
                 path_to_hash[file_path] = hash_str
 
             if progress_callback and completed % 500 == 0:
@@ -111,7 +132,7 @@ def scan_image_duplicates_phash(
                 )
 
     if progress_callback:
-        progress_callback(f"Hashed {len(path_to_hash):,} images. Grouping duplicates...")
+        progress_callback(f"Hashed all images. Grouping duplicates...")
 
     # Phase 3: Group by exact hash first (hamming distance = 0)
     hash_groups: dict[str, list[str]] = defaultdict(list)
@@ -252,13 +273,36 @@ def scan_image_similarity_clip(
     if progress_callback:
         progress_callback(f"Found {len(files):,} images. Computing CLIP embeddings...")
 
-    # Phase 2: Compute embeddings in batches
+    from src.database import DatabaseManager
+    db = DatabaseManager()
+
+    # Phase 2: Compute embeddings (check cache first)
     all_embeddings: list[np.ndarray] = []
-    valid_files: list[FileInfo] = []
+    # We need to keep track of which file corresponds to which embedding
+    # But filtering valid_files happens after encoding.
+    # Let's collect ALL valid embeddings (cached + computed).
+    
+    valid_files_map: dict[str, FileInfo] = {} # path -> fileinfo
+    cached_embeddings: dict[str, np.ndarray] = {}
+    files_to_compute: list[FileInfo] = []
+    
+    for f in files:
+        emb = db.get_cached_image_embedding(f.path, f.mtime)
+        if emb is not None:
+            cached_embeddings[f.path] = emb
+            valid_files_map[f.path] = f
+        else:
+            files_to_compute.append(f)
+            
+    if progress_callback:
+        progress_callback(f"Found {len(files):,} images. {len(cached_embeddings):,} cached. Computing {len(files_to_compute):,}...")
+
+    computed_embeddings: list[tuple[str, np.ndarray]] = []
     errors: list[str] = []
 
-    for batch_start in range(0, len(files), batch_size):
-        batch_files = files[batch_start : batch_start + batch_size]
+    # Batch process uncached files
+    for batch_start in range(0, len(files_to_compute), batch_size):
+        batch_files = files_to_compute[batch_start : batch_start + batch_size]
         batch_images = []
         batch_valid_indices = []
 
@@ -279,13 +323,32 @@ def scan_image_similarity_clip(
                 embeddings_np = embeddings.cpu().numpy().astype(np.float32)
 
             for idx, valid_i in enumerate(batch_valid_indices):
-                all_embeddings.append(embeddings_np[idx])
-                valid_files.append(batch_files[valid_i])
+                emb = embeddings_np[idx]
+                fi = batch_files[valid_i]
+                
+                # Cache new embedding
+                db.cache_image_embedding(fi.path, fi.mtime, fi.size, emb)
+                
+                computed_embeddings.append((fi.path, emb))
+                valid_files_map[fi.path] = fi
 
         if progress_callback:
-            done = min(batch_start + batch_size, len(files))
+            done = len(cached_embeddings) + min(batch_start + batch_size, len(files_to_compute))
             progress_callback(f"Encoded {done:,} / {len(files):,} images...")
-
+            
+    # Combine all embeddings in a stable order
+    # (Optional: we could just append, but sorting by path ensures determinism)
+    final_paths = sorted(valid_files_map.keys())
+    valid_files = [valid_files_map[p] for p in final_paths]
+    
+    # Reconstruct all_embeddings list corresponding to valid_files
+    # Merge cached and computed lookups
+    embedding_lookup = cached_embeddings.copy()
+    for p, emb in computed_embeddings:
+        embedding_lookup[p] = emb
+        
+    all_embeddings = [embedding_lookup[p] for p in final_paths]
+    
     if len(all_embeddings) < 2:
         elapsed = time.time() - start
         return ScanResult(
