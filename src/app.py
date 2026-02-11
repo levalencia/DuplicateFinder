@@ -26,15 +26,27 @@ st.set_page_config(
 
 import logging
 import sys
+import os
 
-# Configure logging to show in terminal and file
+# Ensure the project root is known
+_project_root = str(Path(__file__).resolve().parent.parent)
+
+# Configure logging with absolute path to handle potential CWD issues
+log_file = os.path.join(_project_root, "scan.log")
+handlers = [logging.StreamHandler(sys.stdout)]
+
+try:
+    # Try to add the file handler
+    handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
+except Exception as e:
+    # If the file system is flaky (e.g. during large deletions on T9), 
+    # we just fall back to terminal logging.
+    print(f"Warning: Could not initialize file logging: {e}")
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler("scan.log", encoding="utf-8"),
-    ],
+    handlers=handlers,
 )
 logger = logging.getLogger(__name__)
 
