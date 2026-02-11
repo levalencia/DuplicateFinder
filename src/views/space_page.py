@@ -42,20 +42,21 @@ def _render_large_files(files: list[FileInfo]) -> None:
 
     st.markdown(f"### Top {len(files)} Largest Files")
     
-    selected = st.session_state.get("files_to_delete", set())
-
     col_a, col_b = st.columns(2)
     with col_a:
         if st.button("✅ Select All", use_container_width=True):
-            st.session_state.files_to_delete = {f.path for f in files}
+            for fi in files:
+                st.session_state[f"cb_del_{fi.path}"] = True
             st.rerun()
     with col_b:
         if st.button("❌ Unselect All", use_container_width=True):
-            st.session_state.files_to_delete = set()
+            for fi in files:
+                st.session_state[f"cb_del_{fi.path}"] = False
             st.rerun()
 
     st.markdown("---")
 
+    selected_paths = []
     for i, fi in enumerate(files):
         col1, col2, col3, col4 = st.columns([3, 1, 1, 1])
 
@@ -71,18 +72,20 @@ def _render_large_files(files: list[FileInfo]) -> None:
             st.caption(f"📅 {mtime}")
 
         with col4:
-            is_selected = fi.path in selected
-            if st.checkbox("Delete", value=is_selected, key=f"del_file_{i}_{hash(fi.path)}"):
-                selected.add(fi.path)
-            else:
-                selected.discard(fi.path)
+            # Source of truth is the keyed checkbox itself
+            key = f"cb_del_{fi.path}"
+            if st.checkbox("Delete", key=key):
+                selected_paths.append(fi.path)
     
-    st.session_state.files_to_delete = selected
-    
-    if selected:
+    if selected_paths:
         st.markdown("---")
+        st.warning(f"Total selected for deletion: **{len(selected_paths)}** files")
         if st.button("🗑️ Move Selected Files to Trash", type="primary", use_container_width=True):
-            _execute_deletion(list(selected))
+            _execute_deletion(selected_paths)
+            # Clear checkboxes after deletion
+            for path in selected_paths:
+                if f"cb_del_{path}" in st.session_state:
+                    del st.session_state[f"cb_del_{path}"]
             st.rerun()
 
 
